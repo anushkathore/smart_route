@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Smart Route</title>
+<meta name="claude:search" content="Smart Route is a multimodal journey planner prototype. After a demo login, you enter a start, destination, budget and priority, and it compares combined routes such as bus, walking, rickshaw and cab by time, cost, distance and transfers. It uses mock Pune data and has a clean card-based look, like a simple Google Maps transit planner.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1b2233;--muted:#667085;--line:#e3e7f0;--brand:#4f46e5;--brand2:#7c3aed;--ok:#12a150;--bad:#d92d20;--chip:#eef0ff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1320;--card:#181d2f;--text:#eef0f8;--muted:#9aa3bd;--line:#2a3150;--chip:#25295a}}
+:root[data-theme="dark"]{--bg:#0f1320;--card:#181d2f;--text:#eef0f8;--muted:#9aa3bd;--line:#2a3150;--chip:#25295a}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+[hidden]{display:none!important}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 48px}
+header.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:10px}
+.logo{font-weight:800;font-size:1.3rem;display:flex;gap:8px;align-items:center}
+.logo span{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-radius:10px;padding:4px 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 4px 18px rgba(30,40,90,.06)}
+h1{font-size:1.6rem;margin:0 0 4px}h2{font-size:1.1rem;margin:0}
+p.sub{color:var(--muted);margin:0 0 16px}
+label{display:block;font-size:.85rem;font-weight:600;margin:12px 0 5px}
+input,select{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+input:focus,select:focus{outline:2px solid var(--brand);border-color:transparent}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:11px 16px;font-weight:600}
+.btn{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;width:100%;margin-top:16px}
+.ghost{background:var(--chip);color:var(--brand)}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;background:var(--chip);color:var(--muted)}.tabs .on{background:var(--brand);color:#fff}
+.seg{display:flex;gap:8px}
+.seg label{flex:1;margin:0;border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;cursor:pointer;font-weight:600}
+.seg input{display:none}.seg label:has(input:checked){background:var(--chip);border-color:var(--brand);color:var(--brand)}
+.err{color:var(--bad);font-size:.88rem;margin-top:10px;min-height:1em}
+.row{display:flex;gap:8px;align-items:end}.row>div{flex:1}.swap{margin-bottom:0;padding:11px 13px}
+#results{margin-top:22px;display:grid;gap:14px}
+.route{position:relative}
+.route.best{border:2px solid var(--brand)}
+.route.over{opacity:.55}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.badge{font-size:.72rem;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--brand)}
+.badge.rec{background:var(--brand);color:#fff}.badge.warn{background:#fee4e2;color:var(--bad)}
+.path{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 12px}
+.step{display:flex;align-items:center;gap:6px;border-radius:10px;padding:6px 10px;font-size:.85rem;font-weight:600;color:#fff}
+.arrow{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:600px){.stats{grid-template-columns:1fr 1fr}}
+.stat{background:var(--bg);border-radius:10px;padding:9px 11px}
+.stat b{display:block;font-size:1.05rem}.stat small{color:var(--muted)}
+.why{margin-top:10px;font-size:.88rem;color:var(--muted)}
+.who{font-size:.9rem;color:var(--muted)}
+footer{margin-top:28px;text-align:center;font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo"><span>SR</span> Smart Route</div>
+    <div id="userbox" hidden><span class="who" id="who"></span> <button class="ghost" id="logout">Log out</button></div>
+  </header>
+
+  <!-- LOGIN / SIGNUP -->
+  <section id="authView" class="card" style="max-width:420px;margin:30px auto">
+    <h1>Welcome 👋</h1>
+    <p class="sub">Log in to plan smarter multi-mode journeys.</p>
+    <div class="tabs"><button id="tabLogin" class="on">Log in</button><button id="tabSignup">Sign up</button></div>
+    <form id="authForm" onsubmit="return false">
+      <div id="nameBox" hidden><label for="name">Name</label><input id="name" autocomplete="name"></div>
+      <label for="email">Email</label><input id="email" type="email" autocomplete="email">
+      <label for="pass">Password (min 6 characters)</label><input id="pass" type="password" autocomplete="current-password">
+      <button class="btn" id="authBtn" type="submit">Log in</button>
+      <div class="err" id="authErr"></div>
+    </form>
+  </section>
+
+  <!-- PLANNER -->
+  <section id="appView" hidden>
+    <div class="card">
+      <h1>Where to?</h1>
+      <p class="sub">We combine bus, walking, rickshaw and cab so you don’t have to take just one.</p>
+      <div class="row">
+        <div><label for="from">Starting location</label><input id="from" list="places" value="Pune Railway Station"></div>
+        <button class="ghost swap" id="swap" title="Swap" aria-label="Swap start and destination">⇅</button>
+      </div>
+      <label for="to">Destination</label><input id="to" list="places" value="Hinjawadi">
+      <datalist id="places"></datalist>
+      <div class="grid">
+        <div><label for="budget">Budget (₹)</label><input id="budget" type="number" min="0" value="300"></div>
+        <div><label>Priority</label>
+          <div class="seg">
+            <label><input type="radio" name="prio" value="money" checked>💰 Save Money</label>
+            <label><input type="radio" name="prio" value="time">⚡ Save Time</label>
+          </div>
+        </div>
+      </div>
+      <button class="btn" id="go">Find routes</button>
+      <div class="err" id="err"></div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <footer>Smart Route · prototype using mock Pune data · estimates only</footer>
+</div>
+
+<script>
+/* ===== 1. STORAGE (localStorage with in-memory fallback) ===== */
+const mem = {};
+const store = {
+  get(k){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(e){ return mem[k] ?? null; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ mem[k] = v; } },
+  del(k){ try { localStorage.removeItem(k); } catch(e){ delete mem[k]; } }
+};
+
+/* ===== 2. MOCK DATA: places [lat, lng] and transport modes ===== */
+const PLACES = {
+  "Pune Railway Station":[18.5289,73.8744], "Hinjawadi":[18.5912,73.7380],
+  "Shivajinagar":[18.5308,73.8475], "Swargate":[18.5018,73.8636],
+  "Kothrud":[18.5074,73.8077], "Viman Nagar":[18.5679,73.9143],
+  "Koregaon Park":[18.5362,73.8938], "Hadapsar":[18.5089,73.9259],
+  "Wakad":[18.5987,73.7609], "Baner":[18.5590,73.7868],
+  "Deccan Gymkhana":[18.5167,73.8409], "Pune Airport":[18.5822,73.9197],
+  "Pune University":[18.5524,73.8245], "Camp":[18.5139,73.8786]
+};
+const MODES = {
+  walk:{label:"Walking", icon:"🚶", speed:5,  base:0,  perKm:0,    wait:0,  color:"#12a150"},
+  bus: {label:"Bus",     icon:"🚌", speed:17, base:5,  perKm:1.6,  wait:10, color:"#2563eb"},
+  rick:{label:"Rickshaw",icon:"🛺", speed:20, base:30, perKm:15,   wait:3,  color:"#d97706"},
+  cab: {label:"Cab",     icon:"🚕", speed:26, base:60, perKm:17,   wait:6,  color:"#7c3aed"}
+};
+/* Each template = a mix of modes, each taking a share of the total distance */
+const TEMPLATES = [
+  {name:"Cab",                   segs:[["cab",1]]},
+  {name:"Rickshaw",              segs:[["rick",1]],                          max:15},
+  {name:"Bus + Walk + Rickshaw", segs:[["bus",.7],["walk",.05],["rick",.25]], min:4},
+  {name:"Walk + Bus + Walk",     segs:[["walk",.06],["bus",.88],["walk",.06]],min:4},
+  {name:"Bus + Cab",             segs:[["bus",.6],["cab",.4]],               min:6},
+  {name:"Walk + Rickshaw",       segs:[["walk",.3],["rick",.7]],             max:6},
+  {name:"Walk",                  segs:[["walk",1]],                          max:2.5}
+];
+
+/* ===== 3. ROUTE ENGINE ===== */
+function haversine(a,b){                       // straight-line km between two lat/lng points
+  const R=6371, r=x=>x*Math.PI/180;
+  const dLat=r(b[0]-a[0]), dLng=r(b[1]-a[1]);
+  const h=Math.sin(dLat/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function generateRoutes(from,to){
+  const dist = haversine(PLACES[from],PLACES[to]) * 1.3;   // 1.3 = road-vs-straight-line factor
+  return TEMPLATES.filter(t => (!t.min||dist>=t.min) && (!t.max||dist<=t.max)).map(t=>{
+    let time=0, cost=0;
+    const segs = t.segs.map(([m,share])=>{
+      const M=MODES[m], d=dist*share;
+      const mins = d/M.speed*60 + M.wait;
+      const price = d===0 ? 0 : (m==="walk" ? 0 : Math.round(M.base + M.perKm*d));
+      time+=mins; cost+=price;
+      return {mode:m, km:d, mins:Math.round(mins), price};
+    });
+    return {name:t.name, segs, dist, time:Math.round(time), cost, transfers:t.segs.length-1};
+  });
+}
+/* Label cheapest / fastest / balanced and pick the recommended route */
+function analyse(routes,budget,prio){
+  const ok = routes.filter(r=>r.cost<=budget);
+  routes.forEach(r=>{ r.over = r.cost>budget; r.tags=[]; });
+  if(!ok.length) return {best:null, ok};
+  const minBy=(arr,f)=>arr.reduce((a,b)=>f(b)<f(a)?b:a);
+  const cheapest=minBy(ok,r=>r.cost+r.time*0.001), fastest=minBy(ok,r=>r.time+r.cost*0.001);
+  const maxC=Math.max(...ok.map(r=>r.cost))||1, maxT=Math.max(...ok.map(r=>r.time))||1;
+  const balanced=minBy(ok,r=>r.cost/maxC+r.time/maxT);         // equal weight to cost and time
+  cheapest.tags.push("💰 Cheapest"); fastest.tags.push("⚡ Fastest"); balanced.tags.push("⚖️ Balanced");
+  const best = prio==="money" ? cheapest : fastest;
+  best.recommended = true;
+  best.why = prio==="money"
+    ? `Lowest cost within your ₹${budget} budget — ₹${cheapest.cost} in about ${cheapest.time} min.`
+    : `Shortest travel time within your ₹${budget} budget — about ${fastest.time} min for ₹${fastest.cost}.`;
+  return {best, ok};
+}
+
+/* ===== 4. UI RENDERING ===== */
+const $ = id => document.getElementById(id);
+function fmtTime(m){ return m>=60 ? Math.floor(m/60)+" h "+(m%60)+" min" : m+" min"; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function routeCard(r){
+  const badges = (r.recommended?'<span class="badge rec">★ Recommended</span>':'') +
+    r.tags.map(t=>`<span class="badge">${t}</span>`).join("") +
+    (r.over?'<span class="badge warn">Over budget</span>':'');
+  const path = r.segs.map(s=>{const M=MODES[s.mode];
+    return `<span class="step" style="background:${M.color}">${M.icon} ${M.label} · ${s.km.toFixed(1)} km</span>`;
+  }).join('<span class="arrow">→</span>');
+  return `<article class="card route ${r.recommended?"best":""} ${r.over?"over":""}">
+    <div class="badges">${badges}</div>
+    <h2>${esc(r.name)}</h2>
+    <div class="path">${path}</div>
+    <div class="stats">
+      <div class="stat"><small>Time</small><b>${fmtTime(r.time)}</b></div>
+      <div class="stat"><small>Cost</small><b>₹${r.cost}</b></div>
+      <div class="stat"><small>Distance</small><b>${r.dist.toFixed(1)} km</b></div>
+      <div class="stat"><small>Changes</small><b>${r.transfers}</b></div>
+    </div>
+    ${r.why?`<div class="why">✅ ${r.why}</div>`:""}
+  </article>`;
+}
+function findRoutes(){
+  const from=$("from").value.trim(), to=$("to").value.trim(), budget=+$("budget").value;
+  const prio=document.querySelector('input[name=prio]:checked').value;
+  const err=$("err"); err.textContent="";
+  const key=n=>Object.keys(PLACES).find(p=>p.toLowerCase()===n.toLowerCase());
+  const a=key(from), b=key(to);
+  if(!a||!b){ err.textContent="Please pick start and destination from the suggestions list (demo covers Pune)."; return; }
+  if(a===b){ err.textContent="Start and destination must be different."; return; }
+  if(!(budget>=0)||$("budget").value===""){ err.textContent="Please enter a valid budget."; return; }
+  const routes=generateRoutes(a,b);
+  const {best}=analyse(routes,budget,prio);
+  const out=$("results");
+  if(!best){
+    const min=Math.min(...routes.map(r=>r.cost));
+    out.innerHTML=`<div class="card">😕 No route fits ₹${budget}. The cheapest option costs ₹${min} — try raising your budget.</div>`;
+    return;
+  }
+  routes.sort((x,y)=> (y.recommended?1:0)-(x.recommended?1:0) || (x.over-y.over) || x.cost-y.cost);
+  out.innerHTML=`<h2>${routes.length} routes from ${esc(a)} to ${esc(b)}</h2>`+routes.map(routeCard).join("");
+  out.scrollIntoView({behavior:"smooth"});
+}
+
+/* ===== 5. AUTH (demo only: data stays in this browser) ===== */
+let signupMode=false;
+const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.charCodeAt(0))>>>0;return h.toString(16);}; // demo hash, not secure
+function setMode(s){ signupMode=s; $("tabLogin").classList.toggle("on",!s); $("tabSignup").classList.toggle("on",s);
+  $("nameBox").hidden=!s; $("authBtn").textContent=s?"Create account":"Log in"; $("authErr").textContent=""; }
+function showApp(user){
+  $("authView").hidden=!!user; $("appView").hidden=!user; $("userbox").hidden=!user;
+  if(user) $("who").textContent="Hi, "+user.name;
+}
+function submitAuth(){
+  const name=$("name").value.trim(), email=$("email").value.trim().toLowerCase(), pass=$("pass").value, err=$("authErr");
+  const users=store.get("sr_users")||{};
+  if(!/^\S+@\S+\.\S+$/.test(email)){ err.textContent="Enter a valid email."; return; }
+  if(pass.length<6){ err.textContent="Password must be at least 6 characters."; return; }
+  if(signupMode){
+    if(!name){ err.textContent="Please enter your name."; return; }
+    if(users[email]){ err.textContent="Account already exists. Please log in."; return; }
+    users[email]={name,pw:hash(pass)}; store.set("sr_users",users);
+  } else if(!users[email]||users[email].pw!==hash(pass)){ err.textContent="Wrong email or password."; return; }
+  const user={name:users[email].name,email}; store.set("sr_session",user); showApp(user);
+}
+
+/* ===== 6. INIT ===== */
+$("places").innerHTML=Object.keys(PLACES).map(p=>`<option value="${p}">`).join("");
+$("tabLogin").onclick=()=>setMode(false); $("tabSignup").onclick=()=>setMode(true);
+$("authForm").addEventListener("submit",submitAuth);
+$("logout").onclick=()=>{ store.del("sr_session"); $("results").innerHTML=""; showApp(null); };
+$("go").onclick=findRoutes;
+$("swap").onclick=()=>{ const t=$("from").value; $("from").value=$("to").value; $("to").value=t; };
+showApp(store.get("sr_session"));
+</script>
+</body>
+</html>
